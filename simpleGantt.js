@@ -82,7 +82,7 @@
 
                 var y = opts.margin;
                 c.strokeStyle = opts.lineColor;
-                c.strokeWith = opts.lineWidth;
+                c.lineWidth = opts.lineWidth;
                 drawHeading(c, opts, y);
                 y = y + opts.heading.height;
                 for (var i = 0; i < opts.data.Tasks.length; i++) {
@@ -201,6 +201,7 @@
 
                 //Draw outer rectangle
                 c.strokeStyle = opts.lineColor;
+                c.lineWidth = opts.lineWidth;
                 c.strokeRect(opts.margin, task.y, opts.actWidth - (opts.margin * 2) - 3, opts.taskHeight);
             }
 
