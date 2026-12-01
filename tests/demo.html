@@ -14,14 +14,18 @@
             $(function () {
     
                 var data = {
-                    "Start": "2016-07-01T00:00:00", "End": "2019-07-01T00:00:00", "TotalDays": 1095.0, "DateProgress": 82, "Years": [2016, 2017, 2018, 2019], "Months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "ScheduleType": "interface", "Id": 13488,
+                    "Start": "2026-09-01", "End": "2027-08-31",
                     "Tasks": [
-                        { "Name": "Project schedule", "Start": "2016-07-01T00:00:00", "End": "2019-07-01T00:00:00", "Description": "From contract award and through the planned execution time", "Progress": 0, "TaskType": "project", "Id": 6, "DateProgress": 82 },
-                        { "Name": "Interface", "Start": "2018-12-12T00:00:00Z", "End": "2019-01-12T00:00:00Z", "Description": "Interface, from created date to the due date", "Progress": 0, "TaskType": "interface", "Id": 13488, "DateProgress": 6 },
-                        { "Name": "V12005-TRE-PTP", "Start": "2018-03-19T00:00:00", "End": "2018-05-07T00:00:00", "Description": "Trestakk, Piggability Test Procedure, Pig Supply, Propipe", "Progress": 0, "TaskType": "document", "Id": 5250, "DateProgress": 100 }]
+                        { "Name": "Overall plan", "Start": "2026-09-01", "End": "2027-08-31", "Description": "The full time frame, from start to final delivery", "TaskType": "plan" },
+                        { "Name": "Planning", "Start": "2026-09-01", "End": "2026-10-31", "Description": "Scope, goals and schedule agreed", "TaskType": "phase" },
+                        { "Name": "Execution", "Start": "2026-11-01", "End": "2027-05-31", "Description": "Main body of work", "TaskType": "phase" },
+                        { "Name": "Mid-point review", "Start": "2027-02-01", "End": "2027-02-14", "Description": "Check progress against the plan", "TaskType": "review" },
+                        { "Name": "Testing", "Start": "2027-04-15", "End": "2027-07-15", "Description": "Verify the results before handover", "TaskType": "phase" },
+                        { "Name": "Final review", "Start": "2027-07-01", "End": "2027-07-31", "Description": "Sign-off before delivery", "TaskType": "review" },
+                        { "Name": "Handover", "Start": "2027-08-01", "End": "2027-08-31", "TaskType": "delivery" }]
                 };
-    
-                $('#myGantt').simpleGantt({ colors: { project: '#283746', document: 'red' } , minHeight: 400, lineColor : 'black', scale: true, data: data});
+
+                $('#myGantt').simpleGantt({ colors: { plan: '#283746', phase: '#3a7ca5', review: '#e0a100', delivery: '#2e8b57' }, minHeight: 400, lineColor: 'black', scale: true, data: data });
             });
         </script>
     </body>
