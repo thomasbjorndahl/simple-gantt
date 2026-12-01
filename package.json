@@ -1,6 +1,6 @@
 {
   "name": "simple-gantt",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Simple jQuery plugin that draws a gantt chart on a canvas",
   "main": "simpleGantt.js",
   "files": [

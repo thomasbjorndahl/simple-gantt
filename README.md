@@ -93,7 +93,7 @@ All options are optional. Nested options (`taskTitle`, `heading`, `legend`, `sha
 | `monthLineColor` | `'#c9c9c9'` | Color of the month lines. |
 | `showMonthNames` | `true` | Show month names in the heading. |
 | `maxMonths` | `30` | Month names are hidden when the range is longer than this many months. |
-| `locale` | `'en-US'` | **New.** Language for month names: any locale `Intl` supports, e.g. `'nb-NO'` or `'de'`. |
+| `locale` | `'en-US'` | **New in 2.0.0.** Language for month names: any locale `Intl` supports, e.g. `'nb-NO'` or `'de'`. |
 | `showNowLine` | `true` | Vertical line at today's date. Only drawn when today is inside `Start`–`End`. |
 | `nowLineColor` | `'red'` | Color of the now line. |
 | `nowLineWidth` | `2` | Width of the now line. |
@@ -115,7 +115,7 @@ Shown in the top-left corner for each `TaskType` that has a color in `colors`. I
 
 ## Changelog
 
-### Unreleased
+### 2.0.0
 
 Breaking:
 - moment is no longer used or needed. Dates are handled with the built-in `Date` and `Intl`. Charts look the same, but month names now come from the new `locale` option (default `'en-US'`) instead of moment's global locale. If you called `moment.locale(...)` to get translated month names, pass `locale` instead.

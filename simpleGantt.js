@@ -549,7 +549,7 @@
             }
         }
     };
-    factory.version = "1.2.0";
+    factory.version = "2.0.0";
     // Register as a jQuery plugin when a usable jQuery is available
     if ($ && $.fn) {
         $.fn.simpleGantt = factory;
