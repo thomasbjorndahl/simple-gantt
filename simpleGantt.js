@@ -54,7 +54,16 @@
                     start: 250,
                     font: "12px Arial"
                 },
-                defaultColor: '#e0e0e0'
+                defaultColor: '#e0e0e0',
+                // Corner radius for task boxes and bars; 0 gives square corners
+                cornerRadius: 6,
+                // Drop shadow under task boxes and bars; set to false to turn off
+                shadow: {
+                    color: 'rgba(0, 0, 0, 0.25)',
+                    blur: 6,
+                    offsetX: 0,
+                    offsetY: 2
+                }
             };
             if (options) {                
                 $.extend(true, opts, options);            
@@ -62,7 +71,6 @@
             resize(this, opts);
             var context = this[0].getContext('2d');
             draw(context, opts);
-            context.stroke();
             return this;
         }
 
@@ -228,15 +236,11 @@
                     }
                     grd.addColorStop(0, gs);
                     grd.addColorStop(0.3, "white");
-                    c.fillStyle = grd;
-                    c.fillRect(opts.margin, task.y, opts.actWidth - (opts.margin * 2) - 3, opts.taskHeight);
-                    c.fillStyle = null;
+                    fillShape(c, opts, grd, opts.margin, task.y, boxWidth(opts), opts.taskHeight);
                 }
 
                 //Draw outer rectangle
-                c.strokeStyle = opts.lineColor;
-                c.lineWidth = opts.lineWidth;
-                c.strokeRect(opts.margin, task.y, opts.actWidth - (opts.margin * 2) - 3, opts.taskHeight);
+                strokeShape(c, opts, opts.lineColor, opts.lineWidth, opts.margin, task.y, boxWidth(opts), opts.taskHeight);
             }
 
             //Write title
@@ -304,17 +308,56 @@
                     }
                 }
 
-                c.fillStyle = cl;
-                c.fillRect(dataX, dataY, dataL, dataH);
+                fillShape(c, opts, cl, dataX, dataY, dataL, dataH);
 
             } else {
-                c.rect(dataX, dataY, dataL, dataH);
+                strokeShape(c, opts, opts.lineColor, opts.lineWidth, dataX, dataY, dataL, dataH);
             }
             if (opts.showDescriptions && task.Description) {
                 c.font = opts.taskDescription.font;
                 c.fillStyle = opts.taskDescription.color;
                 wrapText(c, task.Description, opts.margin + 5, task.y + 35, opts.heading.start - 3, 11);
             }
+        }
+
+        function boxWidth(opts) {
+            return opts.actWidth - (opts.margin * 2) - 3;
+        }
+
+        // Start a new path with a (rounded) rectangle. Uses the canvas roundRect()
+        // where the browser has it, and square corners otherwise.
+        function shapePath(c, opts, x, y, w, h) {
+            var r = Math.max(0, Math.min(opts.cornerRadius || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+            c.beginPath();
+            if (r > 0 && typeof c.roundRect === 'function') {
+                c.roundRect(x, y, w, h, r);
+            }
+            else {
+                c.rect(x, y, w, h);
+            }
+        }
+
+        // Fill a (rounded) rectangle, with the drop shadow if enabled
+        function fillShape(c, opts, style, x, y, w, h) {
+            c.save();
+            if (opts.shadow) {
+                c.shadowColor = opts.shadow.color;
+                c.shadowBlur = opts.shadow.blur;
+                c.shadowOffsetX = opts.shadow.offsetX;
+                c.shadowOffsetY = opts.shadow.offsetY;
+            }
+            shapePath(c, opts, x, y, w, h);
+            c.fillStyle = style;
+            c.fill();
+            c.restore();
+        }
+
+        // Outline a (rounded) rectangle, without a shadow
+        function strokeShape(c, opts, style, width, x, y, w, h) {
+            shapePath(c, opts, x, y, w, h);
+            c.strokeStyle = style;
+            c.lineWidth = width;
+            c.stroke();
         }
 
         function drawNowLine(c, opts) {
