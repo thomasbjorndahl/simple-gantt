@@ -10,7 +10,6 @@
                 taskHeight: 60,
                 taskSpacing: 10,
                 taskContentHeight: 20,
-                headingHeight: 50,
                 drawTaskBoxes: true,
                 drawYearLines: true,
                 drawMonthLines: true,
@@ -65,16 +64,24 @@
                     opts.actHeight = parseInt(el.parent().css('height'));
                 }
                 if (opts.data && opts.data.Tasks) {
-                    if (opts.actHeight < (opts.taskHeight * opts.data.Tasks.length) + opts.headingHeight + (opts.taskSpacing * opts.data.Tasks.length)) {
-                        opts.actHeight = (opts.taskHeight * opts.data.Tasks.length) + opts.headingHeight + (opts.taskSpacing * opts.data.Tasks.length) + 100;
+                    var needed = contentHeight(opts);
+                    if (opts.actHeight < needed) {
+                        opts.actHeight = needed + 100;
                     }
                 }
                 el.attr('height', opts.actHeight);
 
             }
             else {
-                opts.actWidth = el.width;
+                // Keep the canvas size as given; use its drawing width
+                opts.actWidth = el[0].width;
+                opts.actHeight = el[0].height;
             }
+        }
+
+        // Height that draw() uses: top margin, heading, then one row per task
+        function contentHeight(opts) {
+            return opts.margin + opts.heading.height + (opts.taskHeight + opts.taskSpacing) * opts.data.Tasks.length;
         }
 
         function draw(c, opts) {
