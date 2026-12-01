@@ -38,6 +38,15 @@
                 showNowLine: true,
                 showCounters: true,
                 legendVerticalSpacing: 3,
+                // Legend in the top-left corner. Items that don't fit in one
+                // column continue in the next.
+                legend: {
+                    font: "11px Arial",
+                    color: '#333333',
+                    lineHeight: 11,
+                    swatchSize: 9,
+                    columnSpacing: 12
+                },
                 nowLineColor: 'red',
                 nowLineWidth: 2,
                 maxMonths: 30,
@@ -399,23 +408,58 @@
         }
 
         function drawLegends(c, opts) {
-            if (opts.legendsList) {
-                var upperMargin = 0;
-                for (var i = 0; i < opts.legendsList.length; i++) {
-                    c.fillStyle = opts.legendsList[i].cl;
-                    c.fillRect(opts.margin, (3 * i) + opts.margin + (5 * i) + upperMargin, 5, 5);
-                    
-                    var countText = '';
-                    if (opts.showCounters) {
-                        var count = opts.data.Tasks.filter(function (t) {
-                            return t.TaskType === opts.legendsList[i].text;
-                        }).length;
-                        countText = ' (' + count + ')';
-                    }
-                    upperMargin += opts.legendVerticalSpacing;
-                    c.fillText(capitalize(opts.legendsList[i].text + countText), opts.margin + 10, (3 * i) + opts.margin + (5 * i) + 5 + upperMargin);
-                }
+            if (!opts.legendsList) {
+                return;
             }
+            var lg = opts.legend;
+            var swatch = lg.swatchSize;
+            var rowHeight = Math.max(swatch, lg.lineHeight) + opts.legendVerticalSpacing;
+            // The legend lives in the free space above the task titles:
+            // left of the timeline and above the first task row.
+            var left = opts.margin;
+            var top = opts.margin;
+            var right = opts.heading.start - opts.margin;
+            var bottom = opts.margin + opts.heading.height - opts.legendVerticalSpacing;
+
+            c.save();
+            c.beginPath();
+            c.rect(left, top, right - left, bottom - top);
+            c.clip();
+            c.font = lg.font;
+            c.textBaseline = 'middle';
+
+            var x = left;
+            var y = top;
+            var columnWidth = 0;
+            for (var i = 0; i < opts.legendsList.length; i++) {
+                var item = opts.legendsList[i];
+                var label = capitalize(item.text);
+                if (opts.showCounters) {
+                    var count = opts.data.Tasks.filter(function (t) {
+                        return t.TaskType === item.text;
+                    }).length;
+                    label += ' (' + count + ')';
+                }
+
+                // Start a new column when this row would run below the legend area
+                if (y + rowHeight > bottom && y > top) {
+                    x += columnWidth + lg.columnSpacing;
+                    y = top;
+                    columnWidth = 0;
+                }
+
+                var middle = y + rowHeight / 2;
+                shapePath(c, { cornerRadius: 2 }, x, middle - swatch / 2, swatch, swatch);
+                c.fillStyle = item.cl;
+                c.fill();
+
+                c.fillStyle = lg.color;
+                c.fillText(label, x + swatch + 5, middle);
+
+                columnWidth = Math.max(columnWidth, swatch + 5 + c.measureText(label).width);
+                y += rowHeight;
+            }
+            c.restore();
         }
 
         function capitalize(text) {
