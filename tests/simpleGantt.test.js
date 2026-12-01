@@ -243,8 +243,11 @@ test('filled task shapes get a shadow that does not leak into text', () => {
     const d = data();
     d.Tasks[0].TaskType = 'project';
     const { calls } = render({ data: d, colors: { project: '#ff0000' } });
-    const filled = named(calls, 'fillShape');
+    const firstTaskY = Math.min(...boxes(calls).map(c => c.args[1]));
+    const filled = named(calls, 'fillShape').filter(c => c.args[1] >= firstTaskY);
     assert.strictEqual(filled.length, 2, 'gradient box and bar');
+    // Legend swatches (above the tasks) have no shadow
+    assert.ok(named(calls, 'fillShape').filter(c => c.args[1] < firstTaskY).every(c => !c.shadowColor));
     assert.ok(filled.every(c => c.shadowColor === 'rgba(0, 0, 0, 0.25)' && c.shadowBlur === 6));
     // Outlines are stroked without a shadow
     assert.ok(named(calls, 'strokeShape').every(c => !c.shadowColor));
@@ -265,4 +268,40 @@ test('very short tasks do not get a radius larger than the bar', () => {
     const { calls } = render({ data: d, colors: { project: '#ff0000' }, cornerRadius: 20 });
     const bar = named(calls, 'fillShape').find(c => c.fillStyle === '#ff0000');
     assert.ok(bar.radius >= 0 && bar.radius <= Math.abs(bar.args[2]) / 2, `radius ${bar.radius} for width ${bar.args[2]}`);
+});
+
+function legendData(types) {
+    const d = data();
+    d.Tasks = types.map((t, i) => ({ Name: 'T' + i, Start: '2026-03-01', End: '2026-06-01', TaskType: t }));
+    const colors = {};
+    types.forEach((t, i) => { colors[t] = '#00000' + (i % 10); });
+    return { data: d, colors };
+}
+// Legend labels are the only texts ending in a "(count)"
+const legendTexts = calls => texts(calls).filter(c => /\(\d+\)$/.test(String(c.args[0])));
+
+test('legend uses its own font and color, not the last task font', () => {
+    const { calls } = render(Object.assign(legendData(['plan', 'phase', 'review', 'delivery']), { taskTitle: { font: '20px Arial' } }));
+    const items = legendTexts(calls);
+    assert.deepStrictEqual(items.map(c => c.args[0]), ['Plan (1)', 'Phase (1)', 'Review (1)', 'Delivery (1)']);
+    assert.ok(items.every(c => c.font === '11px Arial' && c.fillStyle === '#333333'));
+});
+
+test('legend rows do not overlap and stay above the first task', () => {
+    const { calls } = render(legendData(['plan', 'phase', 'review', 'delivery']));
+    const ys = legendTexts(calls).map(c => c.args[2]);
+    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 11, `rows ${ys[i - 1]} and ${ys[i]} overlap`);
+    const firstTaskY = Math.min(...boxes(calls).map(c => c.args[1]));
+    assert.ok(Math.max(...ys) + 11 / 2 <= firstTaskY, 'legend runs into the first task');
+});
+
+test('legend continues in a new column when there are many types', () => {
+    const { calls } = render(legendData(['a', 'b', 'c', 'd', 'e', 'f', 'g']));
+    const items = legendTexts(calls);
+    assert.strictEqual(items.length, 7);
+    const xs = [...new Set(items.map(c => c.args[1]))];
+    assert.ok(xs.length >= 2, 'expected more than one column');
+    // No two items share the same spot
+    const spots = new Set(items.map(c => c.args[1] + ',' + c.args[2]));
+    assert.strictEqual(spots.size, 7);
 });
