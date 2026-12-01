@@ -112,19 +112,18 @@
 
             var maxSpace = opts.actWidth - opts.heading.start;
             
-            if (opts.data.TotalDays === undefined || opts.data.TotalDays === null) {
-                throw "Could not find TotalDays";
-            }
+            var start = m(opts.data.Start);
+            var end = m(opts.data.End);
 
-            if (opts.data.TotalDays > 0) {
-
-                opts.daySpace = maxSpace / opts.data.TotalDays;
+            // Day width comes from the Start/End range. data.TotalDays is no longer
+            // needed and is ignored if given, so it can't disagree with the dates.
+            var totalDays = end.diff(start, 'days');
+            if (totalDays > 0) {
+                opts.daySpace = maxSpace / totalDays;
             }
             else {
                 opts.daySpace = 0.1;
             }
-            var start = m(opts.data.Start);
-            var end = m(opts.data.End);
             var months = end.diff(start, 'month');
             // Average width of a month, only used to pick the label format
             var monthSpace = maxSpace / Math.max(1, months);
