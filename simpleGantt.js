@@ -41,7 +41,7 @@
                 defaultColor: '#e0e0e0'
             };
             if (options) {                
-                $.extend(opts, options);            
+                $.extend(true, opts, options);            
             }
             resize(this, opts);
             var context = this[0].getContext('2d');
