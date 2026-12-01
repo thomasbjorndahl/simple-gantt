@@ -303,10 +303,17 @@
 
         function drawNowLine(c, opts) {
 
-            var days = Math.abs(m(opts.data.Start).diff(m(), 'days'));
+            var now = m();
+            // Only draw when today is inside the chart's date range
+            if (now.isBefore(m(opts.data.Start)) || now.isAfter(m(opts.data.End).endOf('day'))) {
+                return;
+            }
+            var x = opts.heading.start + now.diff(m(opts.data.Start), 'days') * opts.daySpace;
+            // Bottom of the last task row (contentHeight includes a trailing taskSpacing)
+            var bottom = contentHeight(opts) - opts.taskSpacing;
             c.beginPath();
-            c.moveTo(opts.heading.start + (days * opts.daySpace), opts.heading.height - 10);
-            c.lineTo(opts.heading.start + (days * opts.daySpace), opts.taskHeight + (opts.taskHeight + opts.taskSpacing) * opts.data.Tasks.length);
+            c.moveTo(x, opts.heading.height - 10);
+            c.lineTo(x, bottom);
             c.lineWidth = opts.nowLineWidth;
             c.strokeStyle = opts.nowLineColor;
             c.stroke();
