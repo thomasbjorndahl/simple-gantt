@@ -3,8 +3,11 @@
   "version": "1.1.0",
   "description": "Simple javascript library for a plain moment.js based gantt chart",
   "main": "simpleGantt.js",
+  "files": [
+    "simpleGantt.js"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test \"tests/*.test.js\""
   },
   "repository": {
     "type": "git",
@@ -19,13 +22,14 @@
     "url": "https://github.com/thomasbjorndahl/simple-gantt/issues"
   },
   "homepage": "https://github.com/thomasbjorndahl/simple-gantt#readme",
-  "dependencies": {
-    "jquery": ">=3.5.0",
-    "moment": "^2.31.0",
-    "require": "^0.4.4"
+  "peerDependencies": {
+    "jquery": "^3.5.0",
+    "moment": "^2.29.4"
   },
   "devDependencies": {
     "@types/jquery": ">=3.3.36",
-    "@types/moment": "^2.13.0"
+    "jquery": "^3.8.0",
+    "jsdom": "^31.0.1",
+    "moment": "^2.31.0"
   }
 }
