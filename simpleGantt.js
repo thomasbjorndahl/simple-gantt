@@ -280,7 +280,7 @@
             } else {
                 c.rect(dataX, dataY, dataL, dataH);
             }
-            if (opts.showDescriptions) {
+            if (opts.showDescriptions && task.Description) {
                 c.font = opts.taskDescription.font;
                 c.fillStyle = opts.taskDescription.color;
                 wrapText(c, task.Description, opts.margin + 5, task.y + 35, opts.heading.start - 3, 11);
