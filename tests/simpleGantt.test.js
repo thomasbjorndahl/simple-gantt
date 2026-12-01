@@ -21,24 +21,38 @@ const PARENT_HEIGHT = 200;
 
 function createContext(calls) {
     const state = {};
+    const saved = [];
     let pathPoints = [];
+    let shapes = [];
+    const style = t => ({ strokeStyle: t.strokeStyle, lineWidth: t.lineWidth, font: t.font, fillStyle: t.fillStyle });
     return new Proxy(state, {
         get(target, key) {
             if (key in target) return target[key];
-            if (key === 'beginPath') return () => { pathPoints = []; };
-            if (key === 'moveTo' || key === 'lineTo') return (x, y) => pathPoints.push([x, y]);
-            if (key === 'stroke') {
-                // Record the finished path with the style it is stroked in
+            if (key === 'save') return () => saved.push(Object.assign({}, target));
+            if (key === 'restore') {
                 return () => {
-                    if (pathPoints.length) calls.push({ fn: 'strokePath', args: [].concat(...pathPoints), points: pathPoints, strokeStyle: target.strokeStyle, lineWidth: target.lineWidth });
-                    pathPoints = [];
+                    const prev = saved.pop() || {};
+                    Object.keys(target).forEach(k => { delete target[k]; });
+                    Object.assign(target, prev);
+                };
+            }
+            if (key === 'beginPath') return () => { pathPoints = []; shapes = []; };
+            if (key === 'moveTo' || key === 'lineTo') return (x, y) => pathPoints.push([x, y]);
+            if (key === 'rect') return (x, y, w, h) => shapes.push({ args: [x, y, w, h], radius: 0 });
+            if (key === 'roundRect') return (x, y, w, h, r) => shapes.push({ args: [x, y, w, h], radius: r });
+            if (key === 'stroke' || key === 'fill') {
+                // Record what the current path holds, with the style it is drawn in
+                return () => {
+                    const kind = key === 'stroke' ? 'stroke' : 'fill';
+                    if (pathPoints.length) calls.push(Object.assign({ fn: kind + 'Path', args: [].concat(...pathPoints), points: pathPoints }, style(target)));
+                    shapes.forEach(sh => calls.push(Object.assign({ fn: kind + 'Shape', args: sh.args, radius: sh.radius, shadowColor: target.shadowColor, shadowBlur: target.shadowBlur }, style(target))));
                 };
             }
             if (key === 'measureText') return s => ({ width: String(s).length * 6 });
             if (key === 'createLinearGradient') {
                 return () => ({ addColorStop(offset, color) { calls.push({ fn: 'addColorStop', args: [offset, color] }); } });
             }
-            return (...args) => calls.push({ fn: key, args, strokeStyle: target.strokeStyle, lineWidth: target.lineWidth, font: target.font, fillStyle: target.fillStyle });
+            return (...args) => calls.push(Object.assign({ fn: key, args }, style(target)));
         },
         set(target, key, value) { target[key] = value; return true; }
     });
@@ -76,8 +90,10 @@ const textX = (calls, s) => {
     const t = texts(calls).find(c => String(c.args[0]) === s);
     return t && t.args[1];
 };
-// Task bars are drawn with rect() when no colors are set
-const bars = calls => named(calls, 'rect');
+const MARGIN = 5;
+// Task boxes start at the left margin; task bars start right of the heading
+const boxes = calls => named(calls, 'strokeShape').filter(c => c.args[0] === MARGIN);
+const bars = calls => named(calls, 'strokeShape').concat(named(calls, 'fillShape')).filter(c => c.args[0] > MARGIN);
 const strokedIn = (calls, color) => named(calls, 'strokePath').filter(c => c.strokeStyle === color);
 // x of each month line in the first task row
 const monthLineXs = calls => {
@@ -127,7 +143,8 @@ test('colors option is used for the gradient (#6)', () => {
 
 test('lineWidth option is applied (#9)', () => {
     const { calls } = render({ data: data(), lineWidth: 4 });
-    assert.ok(named(calls, 'strokeRect').every(c => c.lineWidth === 4));
+    assert.ok(boxes(calls).length > 0);
+    assert.ok(boxes(calls).every(c => c.lineWidth === 4));
 });
 
 test('partial nested options keep the other defaults (#13)', () => {
@@ -163,14 +180,14 @@ test('scale: false uses the canvas size (#8)', () => {
     const { calls, canvas } = render({ data: data(), scale: false, showNowLine: false }, 'width="900" height="300"');
     assertFiniteDrawing(calls);
     assert.strictEqual(canvas.width, 900);
-    assert.strictEqual(named(calls, 'strokeRect')[0].args[2], 900 - 2 * 5 - 3);
+    assert.strictEqual(boxes(calls)[0].args[2], 900 - 2 * MARGIN - 3);
 });
 
 test('canvas is tall enough for the last task (#14)', () => {
     const d = data();
     d.Tasks = [1, 2, 3, 4, 5].map(i => ({ Name: 'T' + i, Start: '2026-03-01', End: '2026-06-01' }));
     const { calls, canvas } = render({ data: d, minHeight: 400 });
-    const bottom = Math.max(...named(calls, 'strokeRect').map(c => c.args[1] + c.args[3]));
+    const bottom = Math.max(...boxes(calls).map(c => c.args[1] + c.args[3]));
     assert.ok(bottom <= canvas.height, `last task ends at ${bottom}, canvas is ${canvas.height}`);
 });
 
@@ -198,4 +215,54 @@ test('TotalDays is optional and ignored (#15)', () => {
     const wrong = render({ data: data({ TotalDays: 200 }), showNowLine: false });
     assert.deepStrictEqual(bars(wrong.calls)[0].args, bars(without.calls)[0].args);
     assert.ok(textX(without.calls, 'Oct') < 1050);
+});
+
+test('task bars are drawn when no colors option is set', () => {
+    const d = data();
+    d.Tasks.push({ Name: 'Task B', Start: '2026-02-01', End: '2026-04-01' });
+    const { calls } = render({ data: d });
+    const stroked = named(calls, 'strokeShape').filter(c => c.args[0] > MARGIN);
+    assert.strictEqual(stroked.length, 2, 'one outlined bar per task');
+});
+
+test('task boxes and bars have rounded corners by default', () => {
+    const d = data();
+    d.Tasks[0].TaskType = 'project';
+    const { calls } = render({ data: d, colors: { project: '#ff0000' } });
+    assert.ok(boxes(calls).every(c => c.radius === 6));
+    const bar = named(calls, 'fillShape').find(c => c.fillStyle === '#ff0000');
+    assert.strictEqual(bar.radius, 6);
+});
+
+test('cornerRadius: 0 gives square corners', () => {
+    const { calls } = render({ data: data(), cornerRadius: 0 });
+    assert.ok(boxes(calls).every(c => c.radius === 0));
+});
+
+test('filled task shapes get a shadow that does not leak into text', () => {
+    const d = data();
+    d.Tasks[0].TaskType = 'project';
+    const { calls } = render({ data: d, colors: { project: '#ff0000' } });
+    const filled = named(calls, 'fillShape');
+    assert.strictEqual(filled.length, 2, 'gradient box and bar');
+    assert.ok(filled.every(c => c.shadowColor === 'rgba(0, 0, 0, 0.25)' && c.shadowBlur === 6));
+    // Outlines are stroked without a shadow
+    assert.ok(named(calls, 'strokeShape').every(c => !c.shadowColor));
+});
+
+test('shadow: false turns the shadow off', () => {
+    const d = data();
+    d.Tasks[0].TaskType = 'project';
+    const { calls } = render({ data: d, colors: { project: '#ff0000' }, shadow: false });
+    assert.ok(named(calls, 'fillShape').every(c => !c.shadowColor));
+});
+
+test('very short tasks do not get a radius larger than the bar', () => {
+    const d = data();
+    d.Tasks[0].TaskType = 'project';
+    d.Tasks[0].Start = '2026-07-01';
+    d.Tasks[0].End = '2026-07-03';
+    const { calls } = render({ data: d, colors: { project: '#ff0000' }, cornerRadius: 20 });
+    const bar = named(calls, 'fillShape').find(c => c.fillStyle === '#ff0000');
+    assert.ok(bar.radius >= 0 && bar.radius <= Math.abs(bar.args[2]) / 2, `radius ${bar.radius} for width ${bar.args[2]}`);
 });
