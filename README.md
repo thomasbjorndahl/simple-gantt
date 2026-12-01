@@ -1,13 +1,12 @@
 # simple-gantt
-Simple javascript library for a plain moment.js based gantt chart, drawn on a `<canvas>`.
+Simple jQuery plugin that draws a gantt chart on a `<canvas>`. No date library needed.
 
 ## Usage
 
-simple-gantt is a jQuery plugin and needs `jquery` (3.5+ or 4.x) and `moment` (2.29.4+).
+simple-gantt is a jQuery plugin and needs `jquery` (3.5+ or 4.x). It has no other dependencies.
 
 ```html
 <script src="jquery.js"></script>
-<script src="moment.js"></script>
 <script src="simpleGantt.js"></script>
 <canvas id="gantt"></canvas>
 <script>
@@ -35,14 +34,21 @@ $.fn.simpleGantt = require('simple-gantt');
 
 | Field | Required | Description |
 |---|---|---|
-| `data.Start`, `data.End` | yes | Date range of the chart. Any format `moment()` parses. |
+| `data.Start`, `data.End` | yes | Date range of the chart. See [Dates](#dates). |
 | `data.Tasks` | yes | Array of tasks, drawn top to bottom. |
 | `task.Name` | yes | Title shown in the task's left column. |
-| `task.Start`, `task.End` | yes | Date range of the task bar. |
+| `task.Start`, `task.End` | yes | Date range of the task bar. See [Dates](#dates). |
 | `task.Description` | no | Text under the title, wrapped to fit. |
 | `task.TaskType` | no | Key into `colors`. Gives the task its color and a legend entry. |
 
 `data.TotalDays` is no longer needed. The day range comes from `Start` and `End`, and `TotalDays` is ignored if given.
+
+### Dates
+
+Dates can be given as:
+- **ISO strings.** A date-only string such as `'2026-03-01'` means local midnight. A string with a time and no zone, such as `'2026-03-01T08:00:00'`, is local time. A string ending in `Z` or with an offset is that exact moment.
+- **`Date` objects or timestamps.**
+- **Objects from a date library:** anything with `toDate()` (moment, Day.js) or `toJSDate()` (Luxon).
 
 ## Options
 
@@ -87,6 +93,7 @@ All options are optional. Nested options (`taskTitle`, `heading`, `legend`, `sha
 | `monthLineColor` | `'#c9c9c9'` | Color of the month lines. |
 | `showMonthNames` | `true` | Show month names in the heading. |
 | `maxMonths` | `30` | Month names are hidden when the range is longer than this many months. |
+| `locale` | `'en-US'` | **New.** Language for month names: any locale `Intl` supports, e.g. `'nb-NO'` or `'de'`. |
 | `showNowLine` | `true` | Vertical line at today's date. Only drawn when today is inside `Start`–`End`. |
 | `nowLineColor` | `'red'` | Color of the now line. |
 | `nowLineWidth` | `2` | Width of the now line. |
@@ -110,6 +117,13 @@ Shown in the top-left corner for each `TaskType` that has a color in `colors`. I
 
 ### Unreleased
 
+Breaking:
+- moment is no longer used or needed. Dates are handled with the built-in `Date` and `Intl`. Charts look the same, but month names now come from the new `locale` option (default `'en-US'`) instead of moment's global locale. If you called `moment.locale(...)` to get translated month names, pass `locale` instead.
+- The AMD module now depends only on `jquery`.
+
+New:
+- `locale` option for month names.
+- Dates can be `Date` objects, ISO strings, or moment / Day.js / Luxon objects.
 - Supports jQuery 4 as well as jQuery 3.5+. CI tests both.
 - The plugin can be attached by hand to any jQuery instance.
 - Removed the unused `@types/jquery` dev dependency.

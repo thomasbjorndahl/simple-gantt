@@ -1,5 +1,5 @@
 // Regression tests for simpleGantt.js.
-// The plugin runs in a jsdom window with real jQuery and moment. jsdom has no
+// The plugin runs in a jsdom window with real jQuery. jsdom has no
 // canvas, so getContext() returns a stub that records the drawing calls.
 'use strict';
 
@@ -12,8 +12,7 @@ const { JSDOM } = require('jsdom');
 const root = path.join(__dirname, '..');
 // Load the browser builds by path: jQuery 4 doesn't export its dist files
 const jqueryFile = path.join(root, 'node_modules/jquery/dist/jquery.js');
-const momentFile = path.join(root, 'node_modules/moment/moment.js');
-const scripts = [jqueryFile, momentFile, path.join(root, 'simpleGantt.js')].map(f => fs.readFileSync(f, 'utf8'));
+const scripts = [jqueryFile, path.join(root, 'simpleGantt.js')].map(f => fs.readFileSync(f, 'utf8'));
 const jqueryVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/jquery/package.json'), 'utf8')).version;
 
 const PARENT_WIDTH = 1055; // canvas becomes 1050 wide (parent - 5)
@@ -207,17 +206,21 @@ test('canvas is tall enough for the last task (#14)', () => {
 });
 
 test('now line is only drawn when today is inside the range (#12)', () => {
-    const moment = require('moment');
-    const fmt = d => d.format('YYYY-MM-DD');
+    // Local YYYY-MM-DD for today + n days
+    const day = n => {
+        const d = new Date();
+        d.setDate(d.getDate() + n);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
     const nowLines = calls => strokedIn(calls, 'red');
 
-    const future = data({ Start: fmt(moment().add(30, 'days')), End: fmt(moment().add(400, 'days')) });
+    const future = data({ Start: day(30), End: day(400) });
     assert.strictEqual(nowLines(render({ data: future }).calls).length, 0);
 
-    const past = data({ Start: fmt(moment().subtract(400, 'days')), End: fmt(moment().subtract(30, 'days')) });
+    const past = data({ Start: day(-400), End: day(-30) });
     assert.strictEqual(nowLines(render({ data: past }).calls).length, 0);
 
-    const current = data({ Start: fmt(moment().subtract(100, 'days')), End: fmt(moment().add(100, 'days')) });
+    const current = data({ Start: day(-100), End: day(100) });
     const { calls } = render({ data: current });
     assert.strictEqual(nowLines(calls).length, 1);
     const x = nowLines(calls)[0].points[0][0];
@@ -320,3 +323,46 @@ test('legend continues in a new column when there are many types', () => {
     const spots = new Set(items.map(c => c.args[1] + ',' + c.args[2]));
     assert.strictEqual(spots.size, 7);
 });
+
+// Month boundary x positions, labelled by their heading text
+const monthLabels = calls => texts(calls).filter(c => /^[A-Za-z]/.test(String(c.args[0])) && c.font === '12px Arial').map(c => c.args[0]);
+
+test('month names follow the locale option', () => {
+    const en = render({ data: data(), showNowLine: false, legends: false });
+    // Range starts on Jan 1, so January is the first boundary
+    assert.deepStrictEqual(monthLabels(en.calls).slice(0, 3), ['Jan', 'Feb', 'Mar']);
+    const nb = render({ data: data(), showNowLine: false, legends: false, locale: 'nb-NO' });
+    const nbLabels = monthLabels(nb.calls);
+    assert.notDeepStrictEqual(nbLabels.slice(0, 3), ['Jan', 'Feb', 'Mar']);
+    assert.ok(nbLabels.some(l => /^mai/i.test(l)), 'expected Norwegian "mai" in ' + nbLabels.join(','));
+});
+
+test('Date objects and date-library objects work as dates', () => {
+    const asStrings = render({ data: data(), showNowLine: false });
+    const asDates = render({ data: data({
+        Start: new Date(2026, 0, 1),
+        End: new Date(2026, 11, 31),
+        // Plain Date, moment/Day.js-style toDate(), Luxon-style toJSDate()
+        Tasks: [{ Name: 'Task A', Start: { toJSDate: () => new Date(2026, 6, 1) }, End: { toDate: () => new Date(2026, 9, 1) }, Description: 'desc' }]
+    }), showNowLine: false });
+    assert.deepStrictEqual(bars(asDates.calls)[0].args, bars(asStrings.calls)[0].args);
+});
+
+// Date handling must not depend on the timezone. Run the whole suite again in
+// a few zones, including ones west and east of UTC and one with a half-hour offset.
+if (!process.env.SIMPLE_GANTT_TZ_RUN) {
+    for (const tz of ['UTC', 'America/New_York', 'Pacific/Auckland', 'Asia/Kolkata']) {
+        test('whole suite passes in TZ=' + tz, () => {
+            const { spawnSync } = require('child_process');
+            const env = Object.assign({}, process.env, { TZ: tz, SIMPLE_GANTT_TZ_RUN: '1' });
+            // Run as a fresh test process, not as a child of this runner
+            delete env.NODE_TEST_CONTEXT;
+            const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', __filename], { env, encoding: 'utf8' });
+            const passed = /# pass (\d+)/.exec(r.stdout);
+            const failed = /# fail (\d+)/.exec(r.stdout);
+            assert.ok(passed && +passed[1] >= 20, 'sub-run did not run the suite: ' + r.stdout.slice(-300) + r.stderr.slice(-300));
+            assert.strictEqual(failed && +failed[1], 0, r.stdout.split(/\r?\n/).filter(l => /^not ok/.test(l.trim())).join(' / '));
+            assert.strictEqual(r.status, 0);
+        });
+    }
+}

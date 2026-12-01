@@ -1,7 +1,7 @@
 (function (root, init) {
     // UMD: AMD, CommonJS (bundlers / Node) or browser globals
     if (typeof define === 'function' && define.amd) {
-        define(['jquery', 'moment'], init);
+        define(['jquery'], init);
     }
     else if (typeof module === 'object' && module.exports) {
         var jq;
@@ -18,12 +18,82 @@
             // exported and can be attached by hand: $.fn.simpleGantt = require(...)
             jq = undefined;
         }
-        module.exports = init(jq, require('moment'));
+        module.exports = init(jq);
     }
     else {
-        init(root.jQuery, root.moment);
+        init(root.jQuery);
     }
-}(typeof self !== 'undefined' ? self : this, function ($, m) {
+}(typeof self !== 'undefined' ? self : this, function ($) {
+
+    // --- Date helpers (built-in Date; no date library needed) ---
+
+    var DAY_MS = 864e5;
+
+    // Accepts a Date, a timestamp, a date string, or a date-library object
+    // (moment, Day.js: toDate(); Luxon: toJSDate()). Date-only strings such as
+    // "2026-01-01" are read as local midnight, not UTC.
+    function toDate(v) {
+        if (v instanceof Date) {
+            return new Date(v.getTime());
+        }
+        if (v && typeof v.toDate === 'function') {
+            return v.toDate();
+        }
+        if (v && typeof v.toJSDate === 'function') {
+            return v.toJSDate();
+        }
+        if (typeof v === 'string') {
+            var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+            if (d) {
+                return new Date(+d[1], +d[2] - 1, +d[3]);
+            }
+        }
+        return new Date(v);
+    }
+
+    // Whole days from b to a, truncated toward zero. Corrects for daylight
+    // saving changes, so a calendar day always counts as one day.
+    function diffDays(a, b) {
+        var zoneDelta = (a.getTimezoneOffset() - b.getTimezoneOffset()) * 6e4;
+        return Math.trunc((a.getTime() - b.getTime() - zoneDelta) / DAY_MS);
+    }
+
+    function daysInMonth(year, month) {
+        return new Date(year, month + 1, 0).getDate();
+    }
+
+    // Add whole months, keeping the time of day. The day is capped at the end
+    // of the target month (Jan 31 + 1 month = Feb 28/29).
+    function addMonths(d, n) {
+        var y = d.getFullYear();
+        var mo = d.getMonth() + n;
+        var target = new Date(y, mo, 1, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+        target.setDate(Math.min(d.getDate(), daysInMonth(target.getFullYear(), target.getMonth())));
+        return target;
+    }
+
+    // Whole months from b to a (a >= b), counting only completed months
+    function diffMonths(a, b) {
+        var months = (a.getFullYear() - b.getFullYear()) * 12 + (a.getMonth() - b.getMonth());
+        if (months > 0 && a < addMonths(b, months)) {
+            months--;
+        }
+        return months;
+    }
+
+    function startOfMonth(d) {
+        return new Date(d.getFullYear(), d.getMonth(), 1);
+    }
+
+    function endOfDay(d) {
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    }
+
+    // Month name in the given locale; style is 'short' (Jan) or 'long' (January)
+    function monthName(d, locale, style) {
+        return new Intl.DateTimeFormat(locale, { month: style }).format(d);
+    }
+
     var factory = function (options) {
 
         if (this && this[0]) {
@@ -58,6 +128,8 @@
                 nowLineColor: 'red',
                 nowLineWidth: 2,
                 maxMonths: 30,
+                // Language for month names (any Intl locale, e.g. 'nb-NO')
+                locale: 'en-US',
                 taskTitle: {
                     font: "15px Arial",
                     color: 'black'
@@ -157,58 +229,55 @@
 
             var maxSpace = opts.actWidth - opts.heading.start;
             
-            var start = m(opts.data.Start);
-            var end = m(opts.data.End);
+            var start = toDate(opts.data.Start);
+            var end = toDate(opts.data.End);
 
             // Day width comes from the Start/End range. data.TotalDays is no longer
             // needed and is ignored if given, so it can't disagree with the dates.
-            var totalDays = end.diff(start, 'days');
+            var totalDays = diffDays(end, start);
             if (totalDays > 0) {
                 opts.daySpace = maxSpace / totalDays;
             }
             else {
                 opts.daySpace = 0.1;
             }
-            var months = end.diff(start, 'month');
+            var months = diffMonths(end, start);
             // Average width of a month, only used to pick the label format
             var monthSpace = maxSpace / Math.max(1, months);
 
-            var f = 'MMM';
+            var style = 'short';
             if (months > opts.maxMonths) {
                 opts.showMonthNames = false;
             }
             if (monthSpace < 10) {
-                f = 'SHORT';
+                style = 'narrow';
             }
             else if (monthSpace > 100) {
-                f = 'MMMM';
+                style = 'long';
             }
 
             function monthLabel(dt) {
-                if (f === 'SHORT') {
-                    return ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][dt.month()];
-                }
-                return dt.format(f);
+                return monthName(dt, opts.locale, style);
             }
 
             //Years
-            c.fillText(start.year(), opts.heading.start, y + 30);
+            c.fillText(start.getFullYear(), opts.heading.start, y + 30);
             opts.yearPositions = [opts.heading.start];
 
             // Month boundaries (first day of each month) after Start and before End,
             // placed by day so they line up with the task bars.
             opts.monthPositions = [];
-            var dt = start.clone().startOf('month');
-            if (dt.isBefore(start)) {
-                dt.add(1, 'M');
+            var dt = startOfMonth(start);
+            if (dt < start) {
+                dt = addMonths(dt, 1);
             }
             var id = 0;
-            while (dt.isBefore(end)) {
-                var xm = opts.heading.start + dt.diff(start, 'days') * opts.daySpace;
+            while (dt < end) {
+                var xm = opts.heading.start + diffDays(dt, start) * opts.daySpace;
 
-                if (dt.month() === 0 && xm > opts.heading.start) {
+                if (dt.getMonth() === 0 && xm > opts.heading.start) {
                     opts.yearPositions.push(xm);
-                    c.fillText(dt.year(), xm, y + 30);
+                    c.fillText(dt.getFullYear(), xm, y + 30);
                 }
 
                 if (opts.showMonthNames && (monthSpace >= 10 || id % 3 === 0)) {
@@ -216,13 +285,13 @@
                 }
 
                 opts.monthPositions.push(xm);
-                dt.add(1, 'M');
+                dt = addMonths(dt, 1);
                 id++;
             }
 
             // Label the month Start falls in, unless Start is the first of a month
             // (already labelled above) or there is no room before the next boundary.
-            if (opts.showMonthNames && start.date() !== 1) {
+            if (opts.showMonthNames && start.getDate() !== 1) {
                 var label = monthLabel(start);
                 var room = opts.monthPositions.length > 0 ? opts.monthPositions[0] - opts.heading.start : maxSpace;
                 if (c.measureText(label).width + 4 <= room) {
@@ -293,8 +362,8 @@
             }
 
             //Drawing the actual data
-            var days = m(task.End).diff(task.Start, 'days');
-            var dataX = 1 + opts.heading.start + m(task.Start).diff(opts.data.Start, 'days') * opts.daySpace;
+            var days = diffDays(toDate(task.End), toDate(task.Start));
+            var dataX = 1 + opts.heading.start + diffDays(toDate(task.Start), toDate(opts.data.Start)) * opts.daySpace;
             var dataY = task.y + (opts.taskContentHeight / 2);
             var dataL = days * opts.daySpace - opts.margin;
             var dataH = opts.taskHeight - ((opts.taskContentHeight / 2) * 2);
@@ -382,12 +451,13 @@
 
         function drawNowLine(c, opts) {
 
-            var now = m();
+            var now = new Date();
+            var start = toDate(opts.data.Start);
             // Only draw when today is inside the chart's date range
-            if (now.isBefore(m(opts.data.Start)) || now.isAfter(m(opts.data.End).endOf('day'))) {
+            if (now < start || now > endOfDay(toDate(opts.data.End))) {
                 return;
             }
-            var x = opts.heading.start + now.diff(m(opts.data.Start), 'days') * opts.daySpace;
+            var x = opts.heading.start + diffDays(now, start) * opts.daySpace;
             // Bottom of the last task row (contentHeight includes a trailing taskSpacing)
             var bottom = contentHeight(opts) - opts.taskSpacing;
             c.beginPath();
