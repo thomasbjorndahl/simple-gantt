@@ -4,11 +4,19 @@
         define(['jquery', 'moment'], init);
     }
     else if (typeof module === 'object' && module.exports) {
-        var jq = require('jquery');
-        // In Node without a window, the jquery package exports a factory
-        // instead of jQuery itself; use the global window if there is one.
-        if (!jq.fn && typeof window !== 'undefined') {
-            jq = jq(window);
+        var jq;
+        try {
+            jq = require('jquery');
+            // jQuery 3 in Node without a window exports a factory instead of
+            // jQuery itself; use the global window if there is one.
+            if (!jq.fn && typeof window !== 'undefined') {
+                jq = jq(window);
+            }
+        }
+        catch (e) {
+            // jQuery 4 throws when loaded without a window. The plugin is still
+            // exported and can be attached by hand: $.fn.simpleGantt = require(...)
+            jq = undefined;
         }
         module.exports = init(jq, require('moment'));
     }
@@ -74,8 +82,11 @@
                     offsetY: 2
                 }
             };
-            if (options) {                
-                $.extend(true, opts, options);            
+            if (options) {
+                // Use the jQuery this plugin is called on; it may not be the one
+                // found at load time (e.g. attached by hand in Node).
+                var jq = (this.constructor && this.constructor.extend) ? this.constructor : $;
+                jq.extend(true, opts, options);
             }
             resize(this, opts);
             var context = this[0].getContext('2d');

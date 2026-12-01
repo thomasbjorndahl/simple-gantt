@@ -3,7 +3,7 @@ Simple javascript library for a plain moment.js based gantt chart, drawn on a `<
 
 ## Usage
 
-simple-gantt is a jQuery plugin and needs `jquery` (3.5+) and `moment` (2.29.4+).
+simple-gantt is a jQuery plugin and needs `jquery` (3.5+ or 4.x) and `moment` (2.29.4+).
 
 ```html
 <script src="jquery.js"></script>
@@ -25,7 +25,11 @@ simple-gantt is a jQuery plugin and needs `jquery` (3.5+) and `moment` (2.29.4+)
 </script>
 ```
 
-The script also loads through CommonJS (`require('simple-gantt')`) and AMD.
+The script also loads through CommonJS (`require('simple-gantt')`) and AMD. If jQuery can't be loaded at that point (jQuery 4 needs a `window`), the plugin is still exported and you can attach it yourself:
+
+```js
+$.fn.simpleGantt = require('simple-gantt');
+```
 
 ## Data
 
@@ -103,6 +107,12 @@ Shown in the top-left corner for each `TaskType` that has a color in `colors`. I
 | `legend.columnSpacing` | `12` | **New in 1.2.0.** Space between legend columns. |
 
 ## Changelog
+
+### Unreleased
+
+- Supports jQuery 4 as well as jQuery 3.5+. CI tests both.
+- The plugin can be attached by hand to any jQuery instance.
+- Removed the unused `@types/jquery` dev dependency.
 
 ### 1.2.0
 

@@ -10,11 +10,11 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const root = path.join(__dirname, '..');
-const scripts = [
-    require.resolve('jquery/dist/jquery.js'),
-    require.resolve('moment/moment.js'),
-    path.join(root, 'simpleGantt.js')
-].map(f => fs.readFileSync(f, 'utf8'));
+// Load the browser builds by path: jQuery 4 doesn't export its dist files
+const jqueryFile = path.join(root, 'node_modules/jquery/dist/jquery.js');
+const momentFile = path.join(root, 'node_modules/moment/moment.js');
+const scripts = [jqueryFile, momentFile, path.join(root, 'simpleGantt.js')].map(f => fs.readFileSync(f, 'utf8'));
+const jqueryVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/jquery/package.json'), 'utf8')).version;
 
 const PARENT_WIDTH = 1055; // canvas becomes 1050 wide (parent - 5)
 const PARENT_HEIGHT = 200;
@@ -115,6 +115,21 @@ test('loads with require() and exports the plugin (#19)', () => {
     const plugin = require(path.join(root, 'simpleGantt.js'));
     assert.strictEqual(typeof plugin, 'function');
     assert.strictEqual(typeof plugin.version, 'string');
+});
+
+test('can be attached by hand to a jQuery instance (jQuery ' + jqueryVersion + ')', () => {
+    const plugin = require(path.join(root, 'simpleGantt.js'));
+    const dom = new JSDOM('<div><canvas id="c" width="900" height="300"></canvas></div>', { runScripts: 'outside-only' });
+    const w = dom.window;
+    const calls = [];
+    w.HTMLCanvasElement.prototype.getContext = function () { return createContext(calls); };
+    w.eval(fs.readFileSync(jqueryFile, 'utf8'));
+    w.jQuery.fn.simpleGantt = plugin;
+    // Partial nested option: needs the instance's $.extend to merge deeply
+    w.jQuery('#c').simpleGantt({ data: data(), scale: false, taskTitle: { font: '18px Arial' } });
+    const title = texts(calls).find(c => c.args[0] === 'Task A');
+    assert.strictEqual(title.font, '18px Arial');
+    assert.strictEqual(title.fillStyle, 'black');
 });
 
 test('registers $.fn.simpleGantt when loaded with browser globals (#19)', () => {
