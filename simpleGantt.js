@@ -1,4 +1,21 @@
-(function ($, m) {
+(function (root, init) {
+    // UMD: AMD, CommonJS (bundlers / Node) or browser globals
+    if (typeof define === 'function' && define.amd) {
+        define(['jquery', 'moment'], init);
+    }
+    else if (typeof module === 'object' && module.exports) {
+        var jq = require('jquery');
+        // In Node without a window, the jquery package exports a factory
+        // instead of jQuery itself; use the global window if there is one.
+        if (!jq.fn && typeof window !== 'undefined') {
+            jq = jq(window);
+        }
+        module.exports = init(jq, require('moment'));
+    }
+    else {
+        init(root.jQuery, root.moment);
+    }
+}(typeof self !== 'undefined' ? self : this, function ($, m) {
     var factory = function (options) {
 
         if (this && this[0]) {
@@ -365,6 +382,10 @@
         }
     };
     factory.version = "1.1.0";
-    $.fn.simpleGantt = factory;
+    // Register as a jQuery plugin when a usable jQuery is available
+    if ($ && $.fn) {
+        $.fn.simpleGantt = factory;
+    }
+    return factory;
 
-}(jQuery, moment));
+}));
