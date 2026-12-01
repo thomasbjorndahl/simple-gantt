@@ -186,7 +186,7 @@
                     var grd = c.createLinearGradient(opts.margin, task.y, opts.margin + (opts.actWidth - (opts.margin * 2) - 3), task.y + opts.taskHeight);
                     var gs = opts.defaultColor;
 
-                    if (task.TaskType) {
+                    if (task.TaskType && opts.colors) {
 
                         if (opts.colors[task.TaskType]) {
                             gs = opts.colors[task.TaskType];
