@@ -116,56 +116,67 @@
             else {
                 opts.daySpace = 0.1;
             }
-            var months = m(opts.data.End).diff(m(opts.data.Start), 'month');
-            var monthSpace = maxSpace / months;
+            var start = m(opts.data.Start);
+            var end = m(opts.data.End);
+            var months = end.diff(start, 'month');
+            // Average width of a month, only used to pick the label format
+            var monthSpace = maxSpace / Math.max(1, months);
 
-            //Years
-            c.fillText(m(opts.data.Start).year(), opts.heading.start, y + 30);
-            opts.yearPositions = [];
-            opts.yearPositions.push(opts.heading.start);
-
-            opts.monthPositions = [];
-            opts.monthPositions.push(opts.heading.start);
-            var dt = m(opts.data.Start).day(-1);
-            var id = 0;
             var f = 'MMM';
-
             if (months > opts.maxMonths) {
                 opts.showMonthNames = false;
             }
-
             if (monthSpace < 10) {
                 f = 'SHORT';
             }
             else if (monthSpace > 100) {
                 f = 'MMMM';
             }
-            while (dt.diff(opts.data.End, 'days') < 0) {
-                if (id > 0) {
-                    var xm = opts.heading.start + (id - 1) * monthSpace;
 
-                    if (dt.month() === 0) {
-                        opts.yearPositions.push(xm);
-                        c.fillText(dt.year(), xm, y + 30);
-                    }
-
-                    if (opts.showMonthNames) {
-
-                        if (monthSpace > 10 || (monthSpace < 10 && id % 3 === 0)) {
-                            if (f === 'SHORT') {
-                                var ms = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-                                c.fillText(ms[dt.month()], xm, y + 58);
-                            } else {
-                                c.fillText(dt.format(f), xm, y + 58);
-                            }
-
-                        }
-                    }
-
-                    opts.monthPositions.push(xm);
+            function monthLabel(dt) {
+                if (f === 'SHORT') {
+                    return ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][dt.month()];
                 }
-                dt = dt.add(1, 'M');
+                return dt.format(f);
+            }
+
+            //Years
+            c.fillText(start.year(), opts.heading.start, y + 30);
+            opts.yearPositions = [opts.heading.start];
+
+            // Month boundaries (first day of each month) after Start and before End,
+            // placed by day so they line up with the task bars.
+            opts.monthPositions = [];
+            var dt = start.clone().startOf('month');
+            if (dt.isBefore(start)) {
+                dt.add(1, 'M');
+            }
+            var id = 0;
+            while (dt.isBefore(end)) {
+                var xm = opts.heading.start + dt.diff(start, 'days') * opts.daySpace;
+
+                if (dt.month() === 0 && xm > opts.heading.start) {
+                    opts.yearPositions.push(xm);
+                    c.fillText(dt.year(), xm, y + 30);
+                }
+
+                if (opts.showMonthNames && (monthSpace >= 10 || id % 3 === 0)) {
+                    c.fillText(monthLabel(dt), xm, y + 58);
+                }
+
+                opts.monthPositions.push(xm);
+                dt.add(1, 'M');
                 id++;
+            }
+
+            // Label the month Start falls in, unless Start is the first of a month
+            // (already labelled above) or there is no room before the next boundary.
+            if (opts.showMonthNames && start.date() !== 1) {
+                var label = monthLabel(start);
+                var room = opts.monthPositions.length > 0 ? opts.monthPositions[0] - opts.heading.start : maxSpace;
+                if (c.measureText(label).width + 4 <= room) {
+                    c.fillText(label, opts.heading.start, y + 58);
+                }
             }
 
 
@@ -225,16 +236,12 @@
             c.lineWidth = 1;
             if (opts.drawMonthLines) {
                 //Drawing month lines
-                var dt = m(opts.data.Start).day(1);
-                var id = 1;
-                while (dt.diff(opts.data.End, 'days') < 0) {
-                    dt = dt.add(1, 'M');
+                for (var j = 0; j < opts.monthPositions.length; j++) {
                     c.beginPath();
-                    c.moveTo(opts.monthPositions[id], task.y);
-                    c.lineTo(opts.monthPositions[id], task.y + opts.taskHeight);
-                    c.strokeStyle = opts.monthLineColor; 
+                    c.moveTo(opts.monthPositions[j], task.y);
+                    c.lineTo(opts.monthPositions[j], task.y + opts.taskHeight);
+                    c.strokeStyle = opts.monthLineColor;
                     c.stroke();
-                    id++;
                 }
             }
 
