@@ -1,7 +1,7 @@
 {
   "name": "simple-gantt",
   "version": "1.2.0",
-  "description": "Simple javascript library for a plain moment.js based gantt chart",
+  "description": "Simple jQuery plugin that draws a gantt chart on a canvas",
   "main": "simpleGantt.js",
   "files": [
     "simpleGantt.js"
@@ -23,12 +23,10 @@
   },
   "homepage": "https://github.com/thomasbjorndahl/simple-gantt#readme",
   "peerDependencies": {
-    "jquery": "^3.5.0 || ^4.0.0",
-    "moment": "^2.29.4"
+    "jquery": "^3.5.0 || ^4.0.0"
   },
   "devDependencies": {
     "jquery": "^4.1.0",
-    "jsdom": "^31.0.1",
-    "moment": "^2.31.0"
+    "jsdom": "^31.0.1"
   }
 }
